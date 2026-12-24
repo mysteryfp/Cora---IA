@@ -219,3 +219,108 @@ def responder_stream(mensagens, ensino=None, modelo=MODELO_PADRAO):
 
 def responder(mensagens, ensino=None, modelo=MODELO_PADRAO) -> str:
     return "".join(responder_stream(mensagens, ensino, modelo)).strip()
+
+
+# ------------------------------------------------------------------ Claude
+# Dois jeitos de conectar o Claude na Cora:
+# 1. CORA_BACKEND=claude      -> API da Anthropic (precisa ANTHROPIC_API_KEY)
+# 2. CORA_BACKEND=claude-code -> Claude Code instalado no PC (usa seu login)
+MODELO_CLAUDE = os.environ.get("CORA_CLAUDE_MODELO", "claude-sonnet-5-6")
+
+
+def responder_claude_stream(mensagens, ensino=None, modelo=MODELO_CLAUDE):
+    """Conversa com o Claude pela API da Anthropic, em streaming."""
+    chave = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not chave:
+        raise ErroCora(
+            "Falta a chave da Anthropic. Defina ANTHROPIC_API_KEY no "
+            "terminal antes de abrir a Cora (veja o README)."
+        )
+    montadas = montar_mensagens(mensagens, ensino)
+    dados = {
+        "model": modelo,
+        "max_tokens": 1024,
+        "stream": True,
+        "system": montadas[0]["content"],
+        "messages": montadas[1:],
+    }
+    req = Request(
+        "https://api.anthropic.com/v1/messages",
+        data=json.dumps(dados).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "x-api-key": chave,
+            "anthropic-version": os.environ.get(
+                "CORA_ANTHROPIC_VERSION", "2026-10-21"),
+        },
+    )
+    try:
+        with _abrir(req, timeout=180) as resp:
+            recebeu = False
+            for linha in resp:
+                linha = linha.decode("utf-8", "replace").strip()
+                if not linha.startswith("data:"):
+                    continue
+                try:
+                    evento = json.loads(linha[5:])
+                except ValueError:
+                    continue
+                if evento.get("type") == "content_block_delta":
+                    pedaco = evento.get("delta", {}).get("text", "")
+                    if pedaco:
+                        recebeu = True
+                        yield pedaco
+                elif evento.get("type") == "error":
+                    raise ErroCora(
+                        "Erro da API do Claude: "
+                        + evento.get("error", {}).get("message", "desconhecido"))
+            if not recebeu:
+                raise ErroCora("O Claude não devolveu texto. Tente de novo.")
+    except HTTPError as exc:
+        if exc.code in (401, 403):
+            raise ErroCora(
+                "A Anthropic recusou a chave (ANTHROPIC_API_KEY). "
+                "Confira se ela está certa e ativa.") from None
+        raise ErroCora(f"A API do Claude retornou o erro {exc.code}.") from None
+    except (URLError, TimeoutError):
+        raise ErroCora(
+            "Não consegui falar com a API do Claude. Confira sua internet."
+        ) from None
+
+
+def responder_claude_code(mensagens, ensino=None) -> str:
+    """Usa o Claude Code instalado no computador (comando `claude -p`)."""
+    import shutil
+    import subprocess
+
+    comando = shutil.which("claude")
+    if not comando:
+        raise ErroCora(
+            "Claude Code não encontrado neste PC. Instale com: "
+            "npm install -g @anthropic-ai/claude-code e rode `claude` "
+            "uma vez para fazer login."
+        )
+    montadas = montar_mensagens(mensagens, ensino)
+    historico = "\n".join(
+        f"{'Pessoa' if m['role'] == 'user' else 'Cora'}: {m['content']}"
+        for m in montadas[1:]
+    )
+    prompt = (
+        montadas[0]["content"]
+        + "\n\nConversa até aqui:\n" + historico
+        + "\n\nResponda apenas como a Cora, sem usar ferramentas."
+    )
+    try:
+        resultado = subprocess.run(
+            [comando, "-p", prompt],
+            capture_output=True, text=True, timeout=180,
+        )
+    except subprocess.TimeoutExpired:
+        raise ErroCora("O Claude Code demorou demais para responder.") from None
+    resposta = resultado.stdout.strip()
+    if resultado.returncode != 0 or not resposta:
+        detalhe = (resultado.stderr or "").strip()[:200]
+        raise ErroCora(
+            "O Claude Code não respondeu. Confira se você fez login "
+            f"rodando `claude` no terminal. {detalhe}".strip())
+    return resposta

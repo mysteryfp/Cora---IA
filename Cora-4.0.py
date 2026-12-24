@@ -26,7 +26,9 @@ ARQUIVO = PASTA / "memoria.json"
 ENSINAMENTOS = PASTA / "ensinamentos-cora.json"
 MODELO_ARQUIVO = PASTA / "modelo-cora.json"
 # Backend padrão: modelo próprio da Cora (Python puro, sem Ollama).
-# Para voltar à Gemma via Ollama: CORA_BACKEND=ollama
+# Outras opções: CORA_BACKEND=ollama (Gemma local),
+# CORA_BACKEND=claude (API da Anthropic, precisa ANTHROPIC_API_KEY) e
+# CORA_BACKEND=claude-code (Claude Code instalado neste PC).
 BACKEND = os.environ.get("CORA_BACKEND", "proprio")
 
 
@@ -173,9 +175,11 @@ class Cora(ctk.CTk):
         ctk.CTkLabel(header, text="Cora   4.0", text_color="#f9efff",
                      font=("Segoe UI", 30, "bold")).pack(anchor="w", padx=20, pady=(12, 1))
         self.subtitulo = ctk.CTkLabel(
-            header, text=("Chat local • modelo próprio da Cora • sem internet"
-                          if BACKEND != "ollama" else
-                          f"Chat local • {core.MODELO_PADRAO} • verificando o Ollama…"),
+            header, text={
+                "ollama": f"Chat local • {core.MODELO_PADRAO} • verificando o Ollama…",
+                "claude": f"Claude via API • {core.MODELO_CLAUDE}",
+                "claude-code": "Claude Code neste PC",
+            }.get(BACKEND, "Chat local • modelo próprio da Cora • sem internet"),
             text_color="#c8b7e8", font=("Segoe UI", 13))
         self.subtitulo.pack(anchor="w", padx=20, pady=(0, 13))
 
@@ -305,12 +309,20 @@ class Cora(ctk.CTk):
                     self.resultados.put(("fim", mensagens, aprovada))
                     return
                 self.resultados.put(("inicio", "Cora"))
-                if BACKEND == "ollama":
+                if BACKEND in ("ollama", "claude"):
+                    stream = (core.responder_stream if BACKEND == "ollama"
+                              else core.responder_claude_stream)
                     completa = ""
-                    for pedaco in core.responder_stream(mensagens, ensino):
+                    for pedaco in stream(mensagens, ensino):
                         completa += pedaco
                         self.resultados.put(("pedaco", pedaco))
                     self.resultados.put(("fim", mensagens, completa.strip()))
+                elif BACKEND == "claude-code":
+                    resposta = core.responder_claude_code(mensagens, ensino)
+                    for palavra in resposta.split(" "):
+                        self.resultados.put(("pedaco", palavra + " "))
+                        time.sleep(0.02)
+                    self.resultados.put(("fim", mensagens, resposta))
                 else:
                     resposta = self.modelo.responder(texto)
                     for palavra in resposta.split(" "):
