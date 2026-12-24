@@ -1,5 +1,14 @@
 # Novidades da Cora
 
+## 5.0
+
+- **Claude conectado na Cora**: `CORA_BACKEND=claude` usa a API da
+  Anthropic (com `ANTHROPIC_API_KEY`) e `CORA_BACKEND=claude-code` usa o
+  Claude Code instalado no PC, com seu login. O modelo próprio continua
+  sendo o padrão, e a Gemma local segue disponível com
+  `CORA_BACKEND=ollama`.
+- Arquivo principal agora é o `Cora-5.0.py`.
+
 ## 4.0
 
 - **Modelo de IA próprio** (`cora_modelo.py`), desenvolvido do zero em
@@ -8,9 +17,6 @@
   Não precisa mais de Ollama nem de internet. O modo Gemma continua
   disponível com `CORA_BACKEND=ollama`.
 
-- **Claude conectado na Cora**: `CORA_BACKEND=claude` usa a API da
-  Anthropic (com `ANTHROPIC_API_KEY`) e `CORA_BACKEND=claude-code` usa o
-  Claude Code instalado no PC. O modelo próprio continua sendo o padrão.
 - Resposta em streaming: o texto aparece enquanto a Cora responde, em vez de
   esperar a resposta inteira ficar pronta.
 - Indicador no topo da janela mostrando se o Ollama está conectado.
