@@ -91,3 +91,21 @@ class TestMensagens(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestClaude(unittest.TestCase):
+    def test_claude_sem_chave_explica_o_que_falta(self):
+        import os
+        from unittest.mock import patch
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(core.ErroCora) as ctx:
+                list(core.responder_claude_stream(
+                    [{"role": "user", "content": "oi"}]))
+        self.assertIn("ANTHROPIC_API_KEY", str(ctx.exception))
+
+    def test_claude_code_sem_instalar_explica_como_instalar(self):
+        from unittest.mock import patch
+        with patch("shutil.which", return_value=None):
+            with self.assertRaises(core.ErroCora) as ctx:
+                core.responder_claude_code([{"role": "user", "content": "oi"}])
+        self.assertIn("Claude Code", str(ctx.exception))

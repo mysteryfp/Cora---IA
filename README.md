@@ -29,7 +29,37 @@ Em alguns sistemas, o comando do Python pode ser `python3` em vez de
 conversa usa só o Ollama local em `127.0.0.1:11434`. O topo da janela
 mostra se o Ollama foi encontrado.
 
-### Usar outro modelo
+### Conectar o Claude na Cora
+
+A Cora tem quatro "cérebros", escolhidos pela variável `CORA_BACKEND`:
+
+| Backend | Como ligar | Precisa de |
+|---|---|---|
+| Modelo próprio (padrão) | *(nada)* | só o Python |
+| Gemma local | `CORA_BACKEND=ollama` | Ollama aberto |
+| Claude via API | `CORA_BACKEND=claude` | chave `ANTHROPIC_API_KEY` (pago por uso) |
+| Claude Code | `CORA_BACKEND=claude-code` | Claude Code instalado e logado neste PC |
+
+Exemplos:
+
+```bash
+# Claude Code instalado no PC (usa seu login/assinatura)
+npm install -g @anthropic-ai/claude-code
+claude   # faça login uma vez
+CORA_BACKEND=claude-code python Cora-4.0.py
+
+# API da Anthropic
+ANTHROPIC_API_KEY=sua-chave CORA_BACKEND=claude python Cora-4.0.py
+```
+
+No Windows (PowerShell), defina as variáveis assim antes de abrir:
+`$env:CORA_BACKEND = "claude-code"; python Cora-4.0.py`
+
+O modelo do Claude pode ser trocado com `CORA_CLAUDE_MODELO`.
+Atenção: nos modos Claude, a conversa sai do seu PC e vai para a
+Anthropic. No modelo próprio e na Gemma local, tudo fica no computador.
+
+### Usar outro modelo da Gemma
 
 Defina a variável de ambiente `CORA_MODELO` antes de abrir a Cora:
 
