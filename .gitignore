@@ -1,2 +1,20 @@
+# Arquivos pessoais da Cora (podem conter conversas e ensinamentos)
 memoria.json
 ensinamentos-cora.json
+exemplos-cora.jsonl
+conversa-cora.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Modelo aprendido da Cora (pessoal)
+modelo-cora.json
